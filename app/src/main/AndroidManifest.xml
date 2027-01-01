@@ -190,6 +190,8 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <receiver android:name=".tools.TermuxRunCommandReceiver" android:exported="false" />
+
         <service
             android:name=".AgentService"
             android:foregroundServiceType="specialUse"
