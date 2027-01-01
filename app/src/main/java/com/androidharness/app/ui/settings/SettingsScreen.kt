@@ -833,6 +833,7 @@ private fun TerminalSection(
             onCards = { cardScope.launch { container.settings.setStorageAccessCards(it) } })
     }
     }
+    TermuxConnectionSection()
     SettingsGroupHeading(R.string.settings_device_tools)
     SettingsAnchor(R.string.settings_anchor_app_shell) {
     SettingsDisclosure(Icons.Rounded.Terminal, stringResource(R.string.settings_search_linux_title),

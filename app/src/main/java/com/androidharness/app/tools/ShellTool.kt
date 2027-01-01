@@ -1,5 +1,6 @@
 package com.androidharness.app.tools
 
+import android.content.Context
 import com.androidharness.app.data.env.ExecutionTier
 import com.androidharness.app.data.env.LinuxEnvironmentManager
 import com.androidharness.app.data.env.ShellTierRouter
@@ -15,22 +16,19 @@ private const val MAX_OUTPUT_CHARS = 100_000
 class ShellTool(
     private val linuxEnv: LinuxEnvironmentManager,
     private val router: ShellTierRouter,
+    context: Context? = null,
 ) : Tool {
+    private val termuxRunner = context?.let(::TermuxRunCommand)
     override val name = "shell"
     override val description =
-        "Run a shell command on the device. Uses SSH for an SSH workspace; " +
-        "otherwise follows the selected Auto, Normal, Shizuku, Root or Both access mode: " +
-        "a full Linux userspace (bash, git, python, node…) as the app when installed, " +
-        "Shizuku/Shevery or the app's built-in Wireless ADB shell (same ADB-shell privileges plus the same toolchain) when connected, " +
-        "or direct root when requested. App-workspace development uses the app UID by default. Choose access=\"shizuku\" for Android system commands; it pins Shizuku, Shevery or the built-in Wireless ADB shell. In Both mode other ordinary commands use the privileged shell and " +
-        "access=\"root\" uses the direct root service, so both can be used in the same task. " +
-        "If the active workspace is a picked folder (SAF), the command runs in the app's shell " +
-        "workspace and a note is added. Returns the exit code plus captured stdout and stderr " +
-        "as separate sections; output written before a timeout is preserved."
+        "Run a shell command. Local commands execute in the user's already-installed Termux app through its RUN_COMMAND API; " +
+        "Termux must allow external apps and AndroidHarness must have the Run commands in Termux environment permission. " +
+        "The working directory must be accessible to Termux. SSH workspaces continue to execute on the SSH host. " +
+        "Returns exit code, stdout and stderr; command timeouts are enforced by Termux coreutils."
     override val parametersSchema = Schema.obj(
         mapOf(
             "command" to Schema.string("The shell command to run."),
-            "access" to Schema.string("auto (default), shizuku, or root. App-workspace development uses the app UID by default. Choose shizuku for Android system commands; this explicitly pins the privileged shell (Shizuku, Shevery or the app's built-in Wireless ADB) and never falls back to root or the app UID. In Both mode auto uses the privileged shell and root uses the direct root service. Root requires a verified root-capable backend and project permission; it never falls back to non-root execution."),
+            "access" to Schema.string("Use auto (default) for local commands; they always run through the installed Termux app. SSH workspace commands use auto only."),
             "cwd" to Schema.string(
                 "Working directory relative to the workspace root (default: the root). " +
                     "Use it instead of 'cd dir && …' chains.",
@@ -66,17 +64,16 @@ class ShellTool(
             val timeoutSec = (args["timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 120)
                 .coerceIn(1, 600)
 
-            // Auto-append --no-bin-links for npm install on shared storage (symlinks unsupported).
-            val (command, notes) = if (remote != null) rawCommand to null else run {
-                val (afterNpm, npmNote) = NpmOnSharedStorage.prepare(rawCommand, cwd)
-                // Bug 4 fix: retarget workspace tar extractions to the
-                // exec-capable scratch dir so symlinks/exec bits survive.
-                val (afterTar, tarNote) = ExecScratchRouting.prepare(afterNpm, cwd)
-                afterTar to listOfNotNull(npmNote, tarNote).joinToString("\n").ifBlank { null }
+            // Local commands execute in the user's existing Termux app.
+            // SSH workspaces keep their existing remote execution path.
+            val command = rawCommand
+            val notes: String? = null
+            val res = if (remote != null) {
+                remote.run(command, cwd.path, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
+            } else {
+                val termux = termuxRunner ?: throw ToolFailure("Termux RUN_COMMAND transport was not initialized.")
+                termux.run(command, cwd.path, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
             }
-
-            val res = if (remote != null) remote.run(command, cwd.path, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
-                else router.run(PluginBinPath.prefix(ctx, command), cwd, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
 
             val isSymlink = rawCommand.contains("ln ") && (rawCommand.contains("-s") || rawCommand.contains("--symbolic"))
             val hasSymlinkError = isSymlink && (res.exitCode != 0 || res.rawOutput.contains("Permission denied", true) || res.rawStderr.contains("Permission denied", true) || res.rawOutput.contains("Operation not permitted", true) || res.rawStderr.contains("Operation not permitted", true))
