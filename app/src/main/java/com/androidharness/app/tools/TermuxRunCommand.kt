@@ -93,6 +93,18 @@ class TermuxRunCommand(context: Context) {
         } catch (_: Exception) {
             throw ToolFailure("Termux is not installed or cannot be discovered. Open your existing Termux app first.")
         }
+        val appPrivateRoots = listOfNotNull(
+            appContext.getExternalFilesDir(null)?.canonicalPath,
+            appContext.filesDir.canonicalPath,
+        )
+        val canonicalWorkingDirectory = runCatching { java.io.File(workingDirectory).canonicalPath }.getOrDefault(workingDirectory)
+        if (appPrivateRoots.any { canonicalWorkingDirectory == it || canonicalWorkingDirectory.startsWith("$it/") }) {
+            throw ToolFailure(
+                "This workspace is inside AndroidHarness app-private storage, which Termux cannot access. " +
+                    "Choose a shared-storage workspace that both apps can access.",
+            )
+        }
+
         require(command.toByteArray(Charsets.UTF_8).size < 120_000) {
             "Command is too large for the Termux RUN_COMMAND intent limit."
         }
