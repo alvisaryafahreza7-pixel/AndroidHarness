@@ -3,7 +3,6 @@ package com.androidharness.app.ui.settings
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Environment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +77,7 @@ internal fun TermuxConnectionSection() {
 
             TermuxDiagnosticRow("Termux package", if (installed) "Installed" else "Not found", installed)
             TermuxDiagnosticRow("RUN_COMMAND permission", if (permissionGranted) "Granted" else "Needs permission", permissionGranted)
-            TermuxDiagnosticRow("External-app setting", "Verified by connection test", testOk == true)
+            TermuxDiagnosticRow("External-app setting", when (testOk) { true -> "Test passed"; false -> "Check Termux setting"; null -> "Not tested" }, testOk)
             TermuxDiagnosticRow("Shared workspace", "Choose a folder accessible to both apps", null)
 
             testOutput?.let {
