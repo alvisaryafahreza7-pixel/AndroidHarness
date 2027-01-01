@@ -1,5 +1,6 @@
 package com.androidharness.app.tools
 
+import android.content.Context
 import com.androidharness.app.data.env.ExecutionTier
 import com.androidharness.app.data.env.LinuxEnvironmentManager
 import com.androidharness.app.data.env.ShellTierRouter
@@ -15,7 +16,9 @@ private const val MAX_OUTPUT_CHARS = 100_000
 class ShellTool(
     private val linuxEnv: LinuxEnvironmentManager,
     private val router: ShellTierRouter,
+    context: Context? = null,
 ) : Tool {
+    private val termuxRunner = context?.let(::TermuxRunCommand)
     override val name = "shell"
     override val description =
         "Run a shell command on the device. Uses SSH for an SSH workspace; " +
@@ -66,17 +69,16 @@ class ShellTool(
             val timeoutSec = (args["timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 120)
                 .coerceIn(1, 600)
 
-            // Auto-append --no-bin-links for npm install on shared storage (symlinks unsupported).
-            val (command, notes) = if (remote != null) rawCommand to null else run {
-                val (afterNpm, npmNote) = NpmOnSharedStorage.prepare(rawCommand, cwd)
-                // Bug 4 fix: retarget workspace tar extractions to the
-                // exec-capable scratch dir so symlinks/exec bits survive.
-                val (afterTar, tarNote) = ExecScratchRouting.prepare(afterNpm, cwd)
-                afterTar to listOfNotNull(npmNote, tarNote).joinToString("\n").ifBlank { null }
+            // Local commands execute in the user's existing Termux app.
+            // SSH workspaces keep their existing remote execution path.
+            val command = rawCommand
+            val notes: String? = null
+            val res = if (remote != null) {
+                remote.run(command, cwd.path, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
+            } else {
+                val termux = termuxRunner ?: throw ToolFailure("Termux RUN_COMMAND transport was not initialized.")
+                termux.run(command, cwd.path, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
             }
-
-            val res = if (remote != null) remote.run(command, cwd.path, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
-                else router.run(PluginBinPath.prefix(ctx, command), cwd, timeoutSec * 1000, MAX_OUTPUT_CHARS * 2)
 
             val isSymlink = rawCommand.contains("ln ") && (rawCommand.contains("-s") || rawCommand.contains("--symbolic"))
             val hasSymlinkError = isSymlink && (res.exitCode != 0 || res.rawOutput.contains("Permission denied", true) || res.rawStderr.contains("Permission denied", true) || res.rawOutput.contains("Operation not permitted", true) || res.rawStderr.contains("Operation not permitted", true))
