@@ -104,7 +104,7 @@ class TermuxRunCommand(context: Context) {
             putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/timeout")
             putExtra(
                 "com.termux.RUN_COMMAND_ARGUMENTS",
-                arrayOf("-k", "2s", "\${timeoutSeconds}s", "/data/data/com.termux/files/usr/bin/bash", "-lc", command),
+                arrayOf("-k", "2s", "${timeoutSeconds}s", "/data/data/com.termux/files/usr/bin/bash", "-lc", command),
             )
             putExtra("com.termux.RUN_COMMAND_WORKDIR", workingDirectory)
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
@@ -123,7 +123,7 @@ class TermuxRunCommand(context: Context) {
                         } catch (error: Exception) {
                             TermuxCommandResults.deliver(
                                 id,
-                                TermuxCommandResult(-1, "", "", "Could not start Termux RUN_COMMAND service: \${error.message}"),
+                                TermuxCommandResult(-1, "", "", "Could not start Termux RUN_COMMAND service: ${error.message}"),
                             )
                         }
                     }
