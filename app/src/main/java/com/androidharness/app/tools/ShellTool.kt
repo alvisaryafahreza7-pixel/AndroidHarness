@@ -21,15 +21,10 @@ class ShellTool(
     private val termuxRunner = context?.let(::TermuxRunCommand)
     override val name = "shell"
     override val description =
-        "Run a shell command on the device. Uses SSH for an SSH workspace; " +
-        "otherwise follows the selected Auto, Normal, Shizuku, Root or Both access mode: " +
-        "a full Linux userspace (bash, git, python, node…) as the app when installed, " +
-        "Shizuku/Shevery or the app's built-in Wireless ADB shell (same ADB-shell privileges plus the same toolchain) when connected, " +
-        "or direct root when requested. App-workspace development uses the app UID by default. Choose access=\"shizuku\" for Android system commands; it pins Shizuku, Shevery or the built-in Wireless ADB shell. In Both mode other ordinary commands use the privileged shell and " +
-        "access=\"root\" uses the direct root service, so both can be used in the same task. " +
-        "If the active workspace is a picked folder (SAF), the command runs in the app's shell " +
-        "workspace and a note is added. Returns the exit code plus captured stdout and stderr " +
-        "as separate sections; output written before a timeout is preserved."
+        "Run a shell command. Local commands execute in the user's already-installed Termux app through its RUN_COMMAND API; " +
+        "Termux must allow external apps and AndroidHarness must have the Run commands in Termux environment permission. " +
+        "The working directory must be accessible to Termux. SSH workspaces continue to execute on the SSH host. " +
+        "Returns exit code, stdout and stderr; command timeouts are enforced by Termux coreutils."
     override val parametersSchema = Schema.obj(
         mapOf(
             "command" to Schema.string("The shell command to run."),
