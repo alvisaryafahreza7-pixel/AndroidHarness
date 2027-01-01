@@ -104,6 +104,7 @@ class ToolRegistry(private val tools: List<Tool>) {
             appSettings: com.androidharness.app.data.SettingsRepository? = null,
             automations: AutomationToolHost? = null,
             plugins: com.androidharness.app.plugins.PluginManager? = null,
+            appContext: android.content.Context? = null,
         ): ToolRegistry {
             val baseTools = mutableListOf<Tool>(
                 ListDirTool(),
@@ -115,7 +116,7 @@ class ToolRegistry(private val tools: List<Tool>) {
                 ApplyPatchTool(),
                 SearchFilesTool(),
                 GrepTool(),
-                ShellTool(linuxEnv, shellRouter),
+                ShellTool(linuxEnv, shellRouter, appContext),
                 ShellBackgroundTool(bgStore, linuxEnv, shellRouter),
                 EnvStatusTool(shizuku, linuxEnv, shellRouter),
                 DoctorTool(linuxEnv, shizuku, shellRouter, httpClient),
