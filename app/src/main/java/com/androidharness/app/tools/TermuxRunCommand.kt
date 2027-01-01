@@ -139,7 +139,7 @@ class TermuxRunCommand(context: Context) {
             timedOut = timedOut,
             rawOutput = result.stdout.take(maxOutput),
             rawStderr = result.stderr.take(maxOutput),
-            tier = ExecutionTier.TERMUX_RUN_COMMAND,
+            tier = ExecutionTier.APP_LINUX,
             note = result.errorMessage?.let { "[Termux error: $it]" }
                 ?: "[executed in the existing Termux app via RUN_COMMAND]",
         )
